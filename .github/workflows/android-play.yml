@@ -75,6 +75,10 @@ on:
         description: Release status when userFraction is unset (completed or draft)
         type: string
         default: 'completed'
+      play_changes_not_sent_for_review:
+        description: Commit the Play edit without automatically sending changes for review (falls back to true automatically if Google Play refuses auto-review)
+        type: boolean
+        default: false
       kali_core_repo:
         description: Optional companion shared library repository (owner/repo) to check out into .kali-core
         type: string
@@ -351,6 +355,8 @@ jobs:
           service_account: ${{ inputs.wif_service_account }}
 
       - name: Upload bundle to Google Play
+        id: play_upload
+        continue-on-error: ${{ !inputs.play_changes_not_sent_for_review }}
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJson: ${{ steps.auth.outputs.credentials_file_path }}
@@ -363,3 +369,26 @@ jobs:
           whatsNewDirectory: ${{ steps.notes.outputs.dir }}
           debugSymbols: ${{ steps.symbols.outputs.dir }}
           mappingFile: ${{ steps.mapping.outputs.file }}
+          changesNotSentForReview: ${{ inputs.play_changes_not_sent_for_review }}
+
+      - name: Retry Google Play upload with changesNotSentForReview
+        id: play_upload_fallback
+        if: steps.play_upload.outcome == 'failure' && !inputs.play_changes_not_sent_for_review
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJson: ${{ steps.auth.outputs.credentials_file_path }}
+          packageName: ${{ inputs.package_name }}
+          releaseFiles: release/**/*.aab
+          releaseName: ${{ github.ref_name }}
+          tracks: ${{ inputs.play_track || 'internal' }}
+          userFraction: ${{ inputs.play_user_fraction }}
+          status: ${{ inputs.play_user_fraction && 'inProgress' || inputs.play_release_status || 'completed' }}
+          whatsNewDirectory: ${{ steps.notes.outputs.dir }}
+          debugSymbols: ${{ steps.symbols.outputs.dir }}
+          mappingFile: ${{ steps.mapping.outputs.file }}
+          changesNotSentForReview: true
+
+      - name: Notify manual Play review required
+        if: steps.play_upload.outcome == 'failure' && steps.play_upload_fallback.outcome == 'success'
+        run: |
+          echo "::warning title=Manual Play review required::Google Play refused automatic review submission, so this edit was committed with changesNotSentForReview=true. Open Play Console -> Publishing overview and click 'Send changes for review'."

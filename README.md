@@ -10,6 +10,7 @@ Generic, artifact-free GitHub Actions workflows for Android Gradle builds, GitHu
   - Derives `versionName` and `versionCode = major * 10000 + minor * 100 + patch` (minor and patch below 100), passing `-PappVersionName` and `-PappVersionCode` to Gradle (plus `APP_VERSION_NAME` / `APP_VERSION_CODE` env vars).
   - Publishes the signed AAB (and optional APK / `mapping.txt`) to a GitHub Release without using workflow artifact storage.
   - Downloads the AAB from the GitHub Release, reads optional release notes from `<playstore_dir>/release-notes-<version>.txt`, extracts `.so` build-ID symbol files when present, authenticates via Workload Identity Federation, and uploads to Google Play.
+  - Supports optional `play_changes_not_sent_for_review` (`false` by default) and automatically retries once with `changesNotSentForReview: true` (emitting a warning) if Google Play refuses automatic review submission (for example, after a policy rejection).
 
 ## Example Caller
 
